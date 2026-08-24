@@ -238,3 +238,248 @@ const config = {
 const game = new Phaser.Game(config);
 //CONFIG DEL JUEGO 
 
+//codigo que no se que paso seguro en checkhit() y listener de teclas 
+
+/*
+28/7/2026
+que contiene este archivo:
+esqueleto de juego base (gameplay)
+puntuacion,feedback de puntacion
+beatmap generator
+personaje interactive a base de click del jugador
+garbage colector
+*/
+
+class Scene2 extends Phaser.Scene {
+    constructor() { //constructor
+        super({ key: "Scene2" });
+        
+        // Variables de configuración
+        this.receptor_y = 55;
+        this.spawner_y = 550;
+        this.arrowV = 700; // Velocidad de las flechas
+
+        this.mapa = [
+        ]; 
+        //carriles 0,1,2,3 su index
+        this.nacen_ejeX =[450, 550, 650, 750];
+        
+        // El orden debe coincidir
+    //teclas
+        this.teclasMap = ['LEFT', 'DOWN', 'UP', 'RIGHT'];
+
+        // Estado interno del juego 
+        this.audio = null;
+        this.audioEmpieza = 0;
+        this.score = 0;
+
+        this.beatmap = [  
+
+            {"time":10.8575,"carril":3},{"time":10.8575,"carril":3},{"time":11.5905,"carril":3},{"time":11.5905,"carril":3},{"time":12.2406,"carril":3},{"time":18.0581,"carril":3},{"time":18.0581,"carril":3},{"time":18.208099999999998,"carril":3},{"time":18.208099999999998,"carril":3},{"time":18.3581,"carril":3},{"time":18.3581,"carril":3},{"time":18.441599999999998,"carril":3}
+
+          ]; 
+    
+          this.flechasActivas = [];    
+    }
+
+    create() {
+        this.clicker = this.sound.add("clicker")
+        
+
+          /* this.input.keyboard.on("keydown", () => {
+            if (this.input.keyboard === this.teclasMap)
+                console.log("epojh")
+         
+          })*/
+        
+        // Fondo escala
+        let bg = this.add.image(this.scale.width / 2, this.scale.height / 2, "bg4scene2");
+        let charactherLeft = this.add.image(200,250,"png1").setScale(2.0);
+        let charactherRigth = this.add.image(990,250,"png1").setScale(2.0);
+
+        //puntuacion
+        this.scoreText = this.add.text(90, 540, "Puntuacion: 0", { fontSize: '27px', fill: "#fffcfc" });
+
+        // Crear los receptores (Flechas aaribas)
+       this.receptores = [450,550,650,750];
+        const rotacionFlecha =[270, 180, 0, 90];
+        
+        this.nacen_ejeX.forEach((x, index) => {
+            let rc = this.add.image(x, this.receptor_y, 'flcha');
+            rc.setAngle(rotacionFlecha[index]);
+            rc.setScale(2.0);
+            this.receptores.push(rc);
+        });
+
+        this.inputTeclas = this.input.keyboard.addKeys('LEFT,DOWN,UP,RIGHT,W,S,A,D,E');
+             this.input.keyboard.on('keydown', (event)=>{
+                this.checkHit(event.code);
+             });
+
+                try {
+            this.audio = this.sound.add("cancion");
+            this.audio.play();
+        } catch (error) {
+            console.warn("Fijate si la ruta o la clave del audio en el preload está bien.");
+        }   
+        this.audioEmpieza = this.time.now; 
+
+
+        // listener para generar beatmanp
+        this.input.keyboard.on('keydown', (event) => {
+            if (event.code === "KeyE") {
+                console.log(JSON.stringify(this.mapa));
+            } else {
+                this.checkHit(event.code);
+            }
+        });
+
+        // Audio con try catch por si no encuentra el path de la cancion oq ue
+     
+        
+     
+
+    }//fin de create 
+
+
+    /*setMood(){
+        Object.values(this.inputTeclas).forEach(config=>{
+
+            config.key.on("down",()=>{
+                this.charactherLeft.setTexture(config.texture) 
+            }
+
+            */
+        
+
+    update(time, delta){
+        let tiempoActual_audio = (this.time.now - this.audioEmpieza) / 1000;
+        /*delta time
+        si tenes dudas fijate que escribiste todo en tu cuaderno en bloc de notas
+        ponete a estudiar */
+        // Spawn de flechas según el tiempo del beatmap
+        while (this.beatmap.length > 0 && this.beatmap[0] && (this.beatmap[0].time - tiempoActual_audio < 2.0 )) {
+            let chartSiguiente = this.beatmap.shift();
+            this.spawnFlecha(chartSiguiente);
+        }
+
+        for (let i = this.flechasActivas.length - 1; i >= 0; i--) {  
+        // Movimiento de las flechas (Van desde abajo haciaarribade 
+            let flecha = this.flechasActivas[i];
+
+            
+            flecha.y = this.spawner_y - ((tiempoActual_audio - flecha.tiempoSpawn) * this.arrowV); //mru
+
+            // Si la flecha se pasa de largo hacia arriba mal 
+            if (flecha.y < this.receptor_y - 100) {
+                this.handleMiss(i);
+            }
+        }
+
+
+
+
+    }//fin de create
+
+    spawnFlecha(flechaInfo) {
+        let flechaSprite = this.add.image(this.nacen_ejeX[flechaInfo.carril], this.spawner_y, "fleha");
+
+        const rotaciones =[270, 180, 0, 90];
+        flechaSprite.setAngle(rotaciones[flechaInfo.carril]);
+        flechaSprite.setScale(2.0);
+
+        // Guardamos las propiedades necesarias dentro del sprite
+        
+        flechaSprite.click = flechaInfo.time;
+
+        flechaSprite.carril = flechaInfo.carril;
+        // Guardamos el momento exacto en el que nace para el cálculo del movimiento en el update
+        flechaSprite.tiempoSpawn = (this.time.now - this.audioEmpieza) / 1000;
+
+        this.flechasActivas.push(flechaSprite);
+
+        
+    }
+
+    checkHit(code) {           
+        // Limpiar el prefijo de la tecla de JS
+        let cleanKey = code.replace('Arrow', '').replace('Key', '').toUpperCase();
+           
+ 
+        
+
+    let indexTecla = this.teclasMap.indexOf(cleanKey);
+        if (laneIndex === -1) return; 
+
+        //  aswd índice al rango de carriles 0-3
+       
+
+        let tiempoActual_audio = (this.time.now - this.audioEmpieza) / 1000;
+        
+        // guarda los inputs en un mapa
+        this.mapa.push({ time: tiempoActual_audio, carril: laneIndex });
+
+        // Buscar la primera flecha activa que pertenezca a ese carril específico
+        let targetIndex = this.flechasActivas.findIndex(flecha => flecha.carril === laneIndex);
+
+        if (targetIndex !== -1) {
+            let closestArrow = this.flechasActivas[targetIndex];
+            let timeDifference = Math.abs(tiempoActual_audio - closestArrow.click);
+
+            // tolerancia base de tiempo no de cmapo de pixeles
+            if (timeDifference <= 0.10) {
+                this.registerHit(targetIndex, 'PERFECTO', 100); //argument - expression
+                this.clicker.play();
+            } else if (timeDifference <= 0.12) {
+                this.registerHit(targetIndex, 'BIEN', 50);
+            } else if (timeDifference <= 0.20) {
+                this.registerHit(targetIndex, 'MAL', 20);
+            }
+        }   
+    }
+
+    registerHit(index, rating, pointsToAward) {
+        console.log(`%c ${rating}`, 'color: #f800f8;');
+        this.score += pointsToAward;
+        this.scoreText.text = "Puntuacion: " + this.score;
+        
+        // Destruir objeto  scarlo  del array
+        this.flechasActivas[index].destroy();
+        this.flechasActivas.splice(index, 1);
+    }
+
+    handleMiss(index) {
+        console.log('%c buu', 'color: #ff0000;');
+        
+        this.flechasActivas[index].destroy();
+        this.flechasActivas.splice(index, 1);
+    }
+
+    showRango() {
+        // this.score variable real declarada en el constructor
+
+        if (this.score >= 14300) {
+            this.add.text(250, 300, "RANGO S | PERFECTO ", { fontSize: "32px", fill: "#ff0055" });
+        } else if (this.score >= 10000) {
+            this.add.text(250, 300, "RANGO A | EXCELENTE", { fontSize: "32px", fill: "#0800ff" });
+        } else if (this.score >= 5000) {
+            this.add.text(250, 300, "RANGO B | BIEN", { fontSize: "32px", fill: "#f5e00f" });
+        } else {
+            this.add.text(250, 300, "RANGO F | MAL ", { fontSize: "32px", fill: "#b31992" });
+        }
+
+         
+
+    }
+
+
+
+    setMood(){
+
+
+    }
+
+
+
+}//fin constructor
+
